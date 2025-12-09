@@ -18,8 +18,11 @@ public:
         double elevation;
     };
 
-    Point(double x, double y, double z);
+    Point(double x, double y, double z, double timestamp);
 
+    double getTimestamp() const {
+            return timestamp_;
+        }
     double EuclideanDistance(Point const& p) const;
 
     bool IsClassified() const;
@@ -40,6 +43,7 @@ private:
     double azimuth_;
     double elevation_;
     double rcs_;
+    double timestamp_;
 };
 
 }

@@ -7,7 +7,7 @@ namespace dbscan {
 Cluster::Cluster(std::vector<Point> const& new_points) {
     id_ = current_id;
     points = new_points;
-
+    timestamp_ = new_points[0].getTimestamp();
     current_id = (current_id < SIZE_MAX) ? ++current_id : 0;
 }
 
@@ -20,10 +20,9 @@ Cluster::BoundingBox Cluster::ConstructBoundingBox() {
         cloud_point.z = point.z();
         cluster->points.push_back(cloud_point);
     }
-
-    // 如果点云少于3个点，记录警告并结束函数
+    timestamp_ = points[0].getTimestamp();  
     if (cluster->size() < 3) {
-        return Cluster::BoundingBox();  // 返回默认或无效的BoundingBox
+        return Cluster::BoundingBox();  
     }
 
     pcl::PointXYZ min_pt, max_pt;
@@ -58,7 +57,7 @@ Cluster::BoundingBox Cluster::ConstructBoundingBox() {
     const Eigen::Vector3f dimension((max_pt.x - min_pt.x), (max_pt.y - min_pt.y), box_height);
     const Eigen::Vector3f velocity(magnitude_, azimuth_, elevation_);
 
-    Cluster::BoundingBox new_box(id_, position, dimension, quaternion);
+    Cluster::BoundingBox new_box(id_, position, dimension, quaternion, timestamp_);
     return new_box;
 }
 

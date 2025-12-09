@@ -18,10 +18,11 @@ public:
         Eigen::Vector3f position;
         Eigen::Vector3f dimension;
         Eigen::Quaternionf quaternion;
-            // 带四元数的完整构造函数
+        double timestamp;
+        double velocity[3]; // magnitude, azimuth, elevation
         BoundingBox() {};
-        BoundingBox(int id, Eigen::Vector3f position, Eigen::Vector3f dimension, Eigen::Quaternionf quaternion)
-            : id(id), position(position), dimension(dimension), quaternion(quaternion)
+        BoundingBox(int id, Eigen::Vector3f position, Eigen::Vector3f dimension, Eigen::Quaternionf quaternion, double timestamp)
+            : id(id), position(position), dimension(dimension), quaternion(quaternion), timestamp(timestamp)
         {} 
     };
 
@@ -53,5 +54,6 @@ private:
     double azimuth_;
     double elevation_;
     double rcs_;
+    double timestamp_;
 };
 }

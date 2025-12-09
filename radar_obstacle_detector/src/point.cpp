@@ -2,8 +2,8 @@
 
 namespace dbscan {
 
-Point::Point(double x, double y, double z)
-    : x_(x), y_(y), z_(z),state(PointState::unclassified) {}
+Point::Point(double x, double y, double z, double timestamp)
+    : x_(x), y_(y), z_(z), timestamp_(timestamp), state(PointState::unclassified) {}
 
 double Point::EuclideanDistance(Point const& p) const {
     return std::pow(std::pow(x() - p.x(), 2) + std::pow(y() - p.y(), 2) + std::pow(z() - p.z(), 2), 0.5);

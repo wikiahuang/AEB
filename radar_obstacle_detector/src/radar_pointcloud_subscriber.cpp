@@ -8,7 +8,7 @@
 #include <pcl/filters/statistical_outlier_removal.h>
 
 RadarPointCloudSubscriber::RadarPointCloudSubscriber()
-    : min_points(5), epsilon(0.5), max_frames(1) 
+    : min_points(30), epsilon(0.3), max_frames(1) 
 {
 
     std::string radar_points_topic;
@@ -18,7 +18,7 @@ RadarPointCloudSubscriber::RadarPointCloudSubscriber()
     std::string cluster_output_topic;
     ros::NodeHandle private_nh("~"); 
 
-    private_nh.param("radar_points_topic", radar_points_topic, std::string("radar_points_topic"));
+    private_nh.param("iv_points", radar_points_topic, std::string("/iv_points"));
     private_nh.param("radar_cluster_topic", radar_cluster_topic, std::string("/radar/clusters"));
     private_nh.param("visualize_radar_topic", visualize_radar_topic, std::string("/radar/visualization"));
     private_nh.param("dbscan_bbox_topic", dbscan_bbox_topic, std::string("/radar/dbscan_bbox"));
@@ -68,10 +68,11 @@ void RadarPointCloudSubscriber::radarPointCloudCallback(const sensor_msgs::Point
     pcl::PointCloud<pcl::PointXYZ>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZ>);
     pcl::fromROSMsg(*cloud_msg, *cloud);
     pcl::PointCloud<pcl::PointXYZ>::Ptr cloud_filtered(new pcl::PointCloud<pcl::PointXYZ>);
-
-
+    // std::cout<< "Received point cloud with " << cloud->size() << " points." << std::endl;
+    double timestampe = cloud_msg->header.stamp.toSec();
+    
     for (const auto& point : cloud->points) {
-        if (point.y < -2 || point.y > 2 || point.z < -0.5 || point.z > 1.0 || point.x < 0.0 || point.x > 4.0) {
+        if (point.y < -3 || point.y > 3 || point.z < -0.5 || point.z > 1.0 || point.x < 0.0 || point.x > 6.0) {
             continue;
         }
         if (std::isnan(point.x) || std::isnan(point.y) || std::isnan(point.z)) {
@@ -85,47 +86,73 @@ void RadarPointCloudSubscriber::radarPointCloudCallback(const sensor_msgs::Point
     }
     // int max_iterations = 3;
     // int iter = 0;
-    // // 去除地面
+
     // remove_plane(cloud_filtered, Eigen::Vector3f(0.0, 0.0, 1.0), 25.0, 0.5);
-    // // // 去除天花板
+
     // remove_plane(cloud_filtered, Eigen::Vector3f(0.0, 0.0, 1.0), 25.0, 0.5);
-    // // // 去除左前侧墙面
+
     // remove_plane(cloud_filtered, Eigen::Vector3f(0.0, 1.0, 0.0), 25.0, 0.5);
-    // // 去除右前侧墙面
+
     // remove_plane(cloud_filtered, Eigen::Vector3f(0.0, 1.0, 0.0), 25.0, 0.5);
-    // // 去除前墙面
+
     // remove_plane(cloud_filtered, Eigen::Vector3f(1.0, 0.0, 0.0), 25.0, 0.5);
-    std::cout<< "Point cloud after plane removal has " << cloud_filtered->size() << " points." << std::endl;
+    // std::cout<< "Point cloud after plane removal has " << cloud_filtered->size() << " points." << std::endl;
     Eigen::Vector4f min_pt, max_pt;
     pcl::getMinMax3D(*cloud_filtered, min_pt, max_pt);
-    std::cout << "Point cloud bounds: " << "min(" << min_pt[0] << ", " << min_pt[1] << ", " << min_pt[2] << "), max(" << max_pt[0] << ", " << max_pt[1] << ", " << max_pt[2] << ")" << std::endl;
-    pcl::VoxelGrid<pcl::PointXYZ> voxel;
-    voxel.setInputCloud(cloud_filtered);
-    voxel.setLeafSize(0.05f, 0.05f, 0.05f);
-    voxel.filter(*cloud_filtered);
-    std::cout<< "Point cloud after voxel grid filter has " << cloud_filtered->size() << " points." << std::endl;
+    // std::cout << "Point cloud bounds: " << "min(" << min_pt[0] << ", " << min_pt[1] << ", " << min_pt[2] << "), max(" << max_pt[0] << ", " << max_pt[1] << ", " << max_pt[2] << ")" << std::endl;
+    // pcl::VoxelGrid<pcl::PointXYZ> voxel;
+    // voxel.setInputCloud(cloud_filtered);
+    // voxel.setLeafSize(0.2f, 0.2f, 0.2f);
+    // voxel.filter(*cloud_filtered);
+    // std::cout<< "Point cloud after voxel grid filter has " << cloud_filtered->size() << " points." << std::endl;
     pcl::StatisticalOutlierRemoval<pcl::PointXYZ> sor;
     sor.setInputCloud(cloud_filtered);
     sor.setMeanK(50);
-    sor.setStddevMulThresh(1.0);
+    sor.setStddevMulThresh(1);
     sor.filter(*cloud_filtered);
-    std::cout<< "Point cloud after statistical outlier removal has " << cloud_filtered->size() << " points." << std::endl;
+    // std::cout<< "Point cloud after statistical outlier removal has " << cloud_filtered->size() << " points." << std::endl;
+    Eigen::Vector3f reference_point(0.0f, 0.0f, 0.0f); // Reference point (origin)
+
+    float min_distance = std::numeric_limits<float>::max();  // Start with a very large value
+    pcl::PointXYZ nearest_point;
+    // Find the closest point to the reference point
+    for (const auto& point : cloud_filtered->points) {
+        float distance = std::sqrt(std::pow(point.x, 2) + std::pow(point.y, 2) + std::pow(point.z, 2));
+
+        if (distance < min_distance) {
+            min_distance = distance;
+            nearest_point = point;
+        }
+    }
+
+    // Output the minimum distance and the corresponding warning
+    if (min_distance < 1.5) {
+        // ROS_INFO("三级预警！！！！紧急刹车！！！(%.2f, %.2f, %.2f), 距离: %.2f m.", nearest_point.x, nearest_point.y, nearest_point.z , min_distance);
+        std::cout<<"三级预警！！！！紧急刹车！！！(" << nearest_point.x << ", " << nearest_point.y << ", " << nearest_point.z<< "), 距离: " << min_distance << " m." << std::endl;
+    } else if (min_distance < 3.0) {
+        // ROS_INFO("二级预警！！！请注意减速！！！(%.2f, %.2f, %.2f), 距离: %.2f m.", nearest_point.x, nearest_point.y, nearest_point.z , min_distance);
+        std::cout<<"二级预警！！！请注意减速！！！(" << nearest_point.x << ", " << nearest_point.y << ", " << nearest_point.z<< "), 距离: " << min_distance << " m." << std::endl;
+    } else {
+        // ROS_INFO("一级预警，请注意观察道路情况！！！(%.2f, %.2f, %.2f), 距离: %.2f m.", nearest_point.x, nearest_point.y, nearest_point.z, min_distance);
+        std::cout<< "一级预警，请注意观察道路情况！！！(" << nearest_point.x << ", " << nearest_point.y << ", " << nearest_point.z<< "), 距离: " << min_distance << " m." << std::endl;
+    }
+
 
     points.clear();
     for (const auto& p : cloud_filtered->points) {
-        points.emplace_back(p.x, p.y, p.z);
+        points.emplace_back(p.x, p.y, p.z, timestampe);
     }
     sensor_msgs::PointCloud2 cloud_filtered_msg;
     pcl::toROSMsg(*cloud_filtered, cloud_filtered_msg);
-    cloud_filtered_msg.header = cloud_msg->header; // 继承原始点云坐标系等信息
+    cloud_filtered_msg.header = cloud_msg->header; 
     pub_filtered_.publish(cloud_filtered_msg);
-    // 使用 DBSCAN 算法进行聚类
+
     clusters = kdtree::cluster_points(points, epsilon, min_points);
-    std::cout << "DBSCAN found " << clusters.size() << " clusters." << std::endl;
+    // std::cout << "DBSCAN found " << clusters.size() << " clusters." << std::endl;
     visualization_msgs::MarkerArray marker_bboxs;
     radar_obstacle_detector::ObjectList dbscan_bboxs;
     dbscan_bboxs.header = cloud_msg->header;
-        // 遍历每个聚类，计算边界框
+  
     pcl::PointCloud<pcl::PointXYZ>::Ptr cluster_pub(new pcl::PointCloud<pcl::PointXYZ>);
     for (int i = 0; i < clusters.size(); ++i) {
         dbscan::Cluster::BoundingBox box = clusters[i].ConstructBoundingBox();
@@ -142,7 +169,7 @@ void RadarPointCloudSubscriber::radarPointCloudCallback(const sensor_msgs::Point
     pcl::toROSMsg(*(cluster_pub), *obstacle_cloud);
     obstacle_cloud->header = cloud_msg->header;
     cluster_pub_.publish(obstacle_cloud);
-    // tracker.obstacleTracking(prev_boxes_, curr_boxes_, 2.0, 0.5);
+    tracker.obstacleTracking(prev_boxes_, curr_boxes_, 2.0, 0.5);
     visualization_msgs::Marker clear_marker;
     clear_marker.header = cloud_msg->header;
     clear_marker.ns = "bbox_";
@@ -150,6 +177,13 @@ void RadarPointCloudSubscriber::radarPointCloudCallback(const sensor_msgs::Point
     marker_bboxs.markers.push_back(clear_marker);
     for (auto box : curr_boxes_) {
             // Check if the box dimensions and center are valid before proceeding
+        float distance = std::sqrt(
+            std::pow(box.position[0] , 2) +
+            std::pow(box.position[1] , 2) +
+            std::pow(box.position[2] , 2)
+        );
+        float color_factor = std::min(1.0f, distance / 5.0f);
+
         radar_obstacle_detector::Object object_bbox;
         object_bbox.id = box.id;
         object_bbox.position.pose.position.x = box.position[0];
@@ -226,13 +260,62 @@ void RadarPointCloudSubscriber::radarPointCloudCallback(const sensor_msgs::Point
         marker_bbox.points.push_back(pos8);
         marker_bbox.points.push_back(pos7);
         marker_bbox.points.push_back(pos2);
-        marker_bbox.color.r = 0.0;
-        marker_bbox.color.g = 1.0;
+        marker_bbox.color.r = std::max(0.5f, 1.0f - color_factor);
+        marker_bbox.color.g = std::min(1.0f, color_factor);
         marker_bbox.color.b = 0.0;
-        marker_bbox.scale.x = 0.1;
+        marker_bbox.scale.x = 0.05;
         marker_bbox.color.a = 1.0;
         marker_bbox.lifetime = ros::Duration();
         marker_bboxs.markers.push_back(marker_bbox);
+
+        visualization_msgs::Marker velocity_marker;
+        velocity_marker.header = cloud_msg->header;
+        velocity_marker.ns = "velocity_marker";
+        velocity_marker.type = visualization_msgs::Marker::TEXT_VIEW_FACING;
+        velocity_marker.id = box.id + 1000;  // Ensure unique ID for velocity arrow
+
+        std::stringstream ss;
+        ss << "Speed: " << std::fixed << std::setprecision(2) << box.velocity[0] << " m/s";   
+        velocity_marker.text = ss.str();
+
+        velocity_marker.pose.position.x = box.position[0] + box.dimension[0] / 2;  
+        velocity_marker.pose.position.y = box.position[1] + box.dimension[1] / 2;  
+        velocity_marker.pose.position.z = box.position[2] + box.dimension[2] / 2;
+
+        velocity_marker.pose.orientation.w = 1.0;
+
+        velocity_marker.scale.z = 0.1; 
+        velocity_marker.color.r = 1.0;
+        velocity_marker.color.g = 1.0;
+        velocity_marker.color.b = 0.0; 
+        velocity_marker.color.a = 1.0;
+        velocity_marker.lifetime = ros::Duration();
+        marker_bboxs.markers.push_back(velocity_marker);
+        // Add BoundingBox ID Text
+        visualization_msgs::Marker id_marker;
+        id_marker.header = cloud_msg->header;
+        id_marker.ns = "id_marker";
+        id_marker.type = visualization_msgs::Marker::TEXT_VIEW_FACING;
+        id_marker.id = box.id + 2000;  // Ensure unique ID for the ID marker
+
+        // Show the bounding box ID as text
+        std::stringstream id_ss;
+        id_ss << "ID: " << box.id;
+        id_marker.text = id_ss.str();
+
+        id_marker.pose.position.x = box.position[0] + box.dimension[0] / 2;  
+        id_marker.pose.position.y = box.position[1] + box.dimension[1] / 2;  
+        id_marker.pose.position.z = box.position[2] + box.dimension[2] / 2 + 0.2;  // Position it slightly above the box
+
+        id_marker.pose.orientation.w = 1.0;
+
+        id_marker.scale.z = 0.1;  // Text height
+        id_marker.color.r = 1.0;  // Red color
+        id_marker.color.g = 1.0;  // Green color
+        id_marker.color.b = 0.0;  // Green color
+        id_marker.color.a = 1.0;
+        id_marker.lifetime = ros::Duration();
+        marker_bboxs.markers.push_back(id_marker);
     }
     object_pub_.publish(dbscan_bboxs);
     cluster_view_.publish(marker_bboxs);
