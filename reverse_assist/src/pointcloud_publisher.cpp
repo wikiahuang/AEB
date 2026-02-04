@@ -78,11 +78,16 @@ int main(int argc, char** argv)
 
     ros::Publisher pub = nh.advertise<sensor_msgs::PointCloud2>("/radar_points_topic", 10);
     
+    RSInputParam input_param;
+    input_param.host_address = "192.168.1.10";
+    input_param.group_address = "224.0.0.205";
     RSDriverParam param;
+    param.input_param = input_param;
     param.input_type = InputType::ONLINE_LIDAR;
     param.input_param.msop_port = 6699;
     param.input_param.difop_port = 7788;
     param.lidar_type = LidarType::RSE1;
+    param.print();
 
     LidarDriver<PointCloudMsg> driver;
     driver.regPointCloudCallback(driverGetPointCloudFromCallerCallback,

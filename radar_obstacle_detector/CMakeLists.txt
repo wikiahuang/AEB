@@ -13,13 +13,22 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp
   sensor_msgs
   std_msgs
+  geometry_msgs
   visualization_msgs
   message_generation
+  message_runtime  
+  dynamic_reconfigure
 )
 
+
+generate_dynamic_reconfigure_options(
+  cfg/params.cfg
+)
+find_package(OpenMP REQUIRED)
 find_package(Eigen3 REQUIRED)
 find_package(PCL REQUIRED)
 find_package(catkin REQUIRED COMPONENTS ${PACKAGE_DEPENDENCIES})
+#find_package(CSF_LIB csf REQUIRED)
 ## System dependencies are found with CMake's conventions
 # find_package(Boost REQUIRED COMPONENTS system)
 
@@ -123,7 +132,7 @@ generate_messages(
 catkin_package(
 #  INCLUDE_DIRS include
 #  LIBRARIES radar_obstacle_detector
-  CATKIN_DEPENDS pcl_conversions pcl_ros roscpp sensor_msgs std_msgs geometry_msgs message_generation message_runtime visualization_msgs
+  CATKIN_DEPENDS pcl_conversions pcl_ros roscpp sensor_msgs std_msgs geometry_msgs message_generation message_runtime visualization_msgs dynamic_reconfigure
 #  DEPENDS system_lib
 )
 
@@ -139,6 +148,9 @@ include_directories(
   ${EIGEN3_INCLUDE_DIRS}
   ${PCL_INCLUDE_DIRS}
 )
+
+include_directories(/usr/local/include)
+
 
 link_directories(
   include
@@ -159,7 +171,14 @@ add_executable(radar_obstacle_detector_node
                   src/obstacletracker.cpp
                   src/kdtree.cpp
                   src/point.cpp)
-target_link_libraries(radar_obstacle_detector_node  ${catkin_LIBRARIES} ${PCL_LIBRARIES})
+target_link_libraries(radar_obstacle_detector_node  
+    ${catkin_LIBRARIES} 
+    ${PCL_LIBRARIES} 
+    ${OpenMP_CXX_LIBRARIES}
+    /usr/local/lib/libCSF.a
+    ${catkin_LIBRARIES}  
+)
+
 add_dependencies(radar_obstacle_detector_node  ${PROJECT_NAME}_generate_messages_cpp)
 ## Add cmake target dependencies of the library
 ## as an example, code may need to be generated before libraries

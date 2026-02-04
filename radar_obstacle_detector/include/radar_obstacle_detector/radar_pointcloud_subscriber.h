@@ -22,6 +22,8 @@
 #include <Eigen/Dense>
 #include "radar_obstacle_detector/ClusterList.h"
 #include "radar_obstacle_detector/ObjectList.h"
+#include <dynamic_reconfigure/server.h>
+#include <radar_obstacle_detector/paramsConfig.h>
 class RadarPointCloudSubscriber
 {
 public:
@@ -32,6 +34,10 @@ public:
     void radarPointCloudCallback(const sensor_msgs::PointCloud2ConstPtr& cloud_msg);
     void radarClusterCallback(const radar_obstacle_detector::ClusterList::ConstPtr& cluster_msg);
 
+    // Dynamic reconfigure
+    typedef radar_obstacle_detector::paramsConfig Config;
+    std::shared_ptr<dynamic_reconfigure::Server<Config>> server;
+    void radarPointCloudCallback(const radar_obstacle_detector::paramsConfig &config, uint32_t level);
 private:
     ros::NodeHandle nh;
     ros::Subscriber pointcloud_sub_;  // 点云订阅者
@@ -45,6 +51,12 @@ private:
     std::vector<dbscan::Point> points;
     int min_points, max_frames;
     double epsilon;
+    double warning_distance;
+    double danger_distance;
+    double displacement_threshold;
+    double track_iou_threshold;
+    double text_size;
+    int meanK;
     std::deque<std::vector<dbscan::Point>> point_cloud_frames;
     std::vector<dbscan::Cluster> clusters;
     std::vector<dbscan::Cluster::BoundingBox> prev_boxes_, curr_boxes_;

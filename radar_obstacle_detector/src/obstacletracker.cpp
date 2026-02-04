@@ -158,7 +158,8 @@ bool ObstacleTracker::compareBoxes(const Cluster::BoundingBox& a, const Cluster:
   const float y_dim = abs(2 * (a.dimension[1] - b.dimension[1]) / (a.dimension[1] + b.dimension[1]));
   const float z_dim = abs(2 * (a.dimension[2] - b.dimension[2]) / (a.dimension[2] + b.dimension[2]));
 
-  if (ctr_dis <= displacement_thresh && x_dim <= iou_thresh && y_dim <= iou_thresh && z_dim <= iou_thresh && isPointInBoundingBox(a.position, b))
+  // if (ctr_dis <= displacement_thresh && x_dim <= iou_thresh && y_dim <= iou_thresh && z_dim <= iou_thresh && isPointInBoundingBox(a.position, b))
+  if (ctr_dis <= displacement_thresh && x_dim <= iou_thresh && y_dim <= iou_thresh && z_dim <= iou_thresh )
   {
     return true;
   }
